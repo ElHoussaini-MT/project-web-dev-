@@ -10,6 +10,8 @@ import java.util.Properties;
 /**
  * ConnectionFactory — Singleton (thread-safe, double-checked locking).
  * Loads db.properties from the classpath.
+ * Environment variables (DB_URL, DB_USERNAME, DB_PASSWORD) take priority
+ * over db.properties values when present (e.g. in Docker).
  */
 public class ConnectionFactory {
 
@@ -29,9 +31,11 @@ public class ConnectionFactory {
         } catch (IOException e) {
             throw new ExceptionInInitializerError("Failed to load db.properties: " + e.getMessage());
         }
-        this.url      = props.getProperty("db.url");
-        this.username = props.getProperty("db.username");
-        this.password = props.getProperty("db.password");
+
+        // Environment variables take priority over db.properties
+        this.url      = System.getenv("DB_URL")      != null ? System.getenv("DB_URL")      : props.getProperty("db.url");
+        this.username = System.getenv("DB_USERNAME")  != null ? System.getenv("DB_USERNAME")  : props.getProperty("db.username");
+        this.password = System.getenv("DB_PASSWORD")  != null ? System.getenv("DB_PASSWORD")  : props.getProperty("db.password");
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");

@@ -10,9 +10,23 @@
     <!-- ═══════════════════════════════ FILTERS ═══════════════════════════════ -->
 
     <filter>
+        <filter-name>SecurityHeadersFilter</filter-name>
+        <filter-class>com.stadiumeats.util.SecurityHeadersFilter</filter-class>
+    </filter>
+    <!-- Applies security headers (CSP, X-Frame-Options, nosniff, etc.) to
+         EVERY response — including the HTML page, not just the API. -->
+    <filter-mapping>
+        <filter-name>SecurityHeadersFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <filter>
         <filter-name>CorsFilter</filter-name>
         <filter-class>com.stadiumeats.util.CorsFilter</filter-class>
     </filter>
+    <!-- CSRF Protection: SameSite=Lax is the default in modern browsers.
+         For additional protection, the API only accepts Content-Type: application/json
+         which cannot be sent via HTML forms (no CSRF via form submission). -->
     <filter-mapping>
         <filter-name>CorsFilter</filter-name>
         <url-pattern>/api/*</url-pattern>
@@ -28,6 +42,8 @@
         <session-timeout>60</session-timeout>
         <cookie-config>
             <http-only>true</http-only>
+            <secure>false</secure> <!-- set to true in production (HTTPS) -->
+            <!-- SameSite=Lax is the default in modern browsers, providing CSRF protection -->
         </cookie-config>
     </session-config>
 

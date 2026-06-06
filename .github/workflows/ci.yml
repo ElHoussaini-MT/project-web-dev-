@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: testpass
+          MYSQL_DATABASE: stadiumeats
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 11
+        uses: actions/setup-java@v4
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Initialize database
+        run: |
+          mysql -h 127.0.0.1 -u root -ptestpass stadiumeats < sql/schema.sql
+          mysql -h 127.0.0.1 -u root -ptestpass stadiumeats < sql/data.sql
+
+      - name: Build and test
+        run: mvn clean verify
+
+      - name: Upload WAR artifact
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: stadiumeats-war
+          path: target/stadiumeats.war
+          retention-days: 5

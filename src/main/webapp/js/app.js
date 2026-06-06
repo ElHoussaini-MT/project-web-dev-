@@ -6,6 +6,8 @@ let cart = [];
 let editingMenuItemId = null;
 let workerRefreshTimer = null;
 let _workerDeliveredToday = 0; // tracked client-side (backend doesn't return DELIVERED to WORKER)
+let _menuItems = [];           // last menu loaded for CLIENT (lookup by id, avoids string-passing in onclick)
+let _adminMenuItems = [];      // last menu loaded for ADMIN
 
 const API = '/stadiumeats'; // context-path prefix for Tomcat deployment
 
@@ -19,6 +21,7 @@ function toast(msg, type='success'){
   const c = document.getElementById('toast-container');
   const t = document.createElement('div');
   t.className = 'toast ' + type;
+  t.setAttribute('role', 'alert');
   t.textContent = msg;
   c.appendChild(t);
   setTimeout(()=>{
@@ -203,6 +206,7 @@ async function loadMenu(){
   grid.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px;grid-column:1/-1">Loading menu…</div>';
   try {
     const items = await apiFetch('/api/menu');
+    _menuItems = items || [];
     grid.innerHTML = '';
     if(!items || items.length === 0){
       grid.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:60px;grid-column:1/-1">No menu items available at this time.</div>';
@@ -212,15 +216,15 @@ async function loadMenu(){
       const card = document.createElement('div');
       card.className = 'menu-card';
       card.innerHTML = `
-        <img class="card-img" src="${item.imageUrl||''}" alt="${item.name}" loading="lazy"
+        <img class="card-img" src="${escHtml(item.imageUrl||'')}" alt="${escHtml(item.name)}" loading="lazy"
              onerror="this.style.background='var(--bg3)';this.src=''"/>
         <div class="card-body">
-          <div class="card-category">${item.category}</div>
-          <div class="card-name">${item.name}</div>
-          <div class="card-desc">${item.description||''}</div>
+          <div class="card-category">${escHtml(item.category)}</div>
+          <div class="card-name">${escHtml(item.name)}</div>
+          <div class="card-desc">${escHtml(item.description||'')}</div>
           <div class="card-footer">
             <span class="card-price">${fmt(item.price)}</span>
-            <button class="btn-add" onclick="addToCart(${item.id},'${escHtml(item.name)}',${item.price})">+ Add</button>
+            <button class="btn-add" onclick="addToCart(${Number(item.id)})">+ Add</button>
           </div>
         </div>`;
       grid.appendChild(card);
@@ -231,7 +235,15 @@ async function loadMenu(){
   }
 }
 
-function escHtml(s){ return s.replace(/'/g,"\\'") }
+function escHtml(s){
+  if(s === null || s === undefined) return '';
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
 
 
 
@@ -266,7 +278,7 @@ function renderCartPage(){
   list.innerHTML = cart.map(item => `
     <div class="cart-item-row">
       <div class="ci-info">
-        <div class="ci-name">${item.name}</div>
+        <div class="ci-name">${escHtml(item.name)}</div>
         <div class="ci-unit">${fmt(item.price)} each</div>
       </div>
       <div class="qty-ctrl">
@@ -286,11 +298,14 @@ function updateCartBadge(){
   btn.textContent = totalQty > 0 ? `🛒 Cart (${totalQty})` : '🛒 Cart';
 }
 
-function addToCart(id, name, price){
+function addToCart(id){
+  id = Number(id);
+  const menuItem = _menuItems.find(i=>i.id===id);
+  if(!menuItem) return;
   const existing = cart.find(i=>i.id===id);
-  if(existing){ existing.qty++; } else { cart.push({id, name, price: parseFloat(price), qty:1}); }
+  if(existing){ existing.qty++; } else { cart.push({id, name: menuItem.name, price: parseFloat(menuItem.price), qty:1}); }
   updateCartBadge();
-  toast(name + ' added to cart 🎉');
+  toast(menuItem.name + ' added to cart 🎉');
 }
 
 function changeQty(id, delta){
@@ -342,6 +357,7 @@ function showPayModal(seat){
   document.querySelectorAll('.cf-g input').forEach(e=>e.classList.remove('err'));
   document.getElementById('pay-err').classList.remove('show');
   document.getElementById('pay-modal-overlay').classList.add('open');
+  setTimeout(()=> document.getElementById('cc-name').focus(), 100);
 }
 function closePayModal(){ document.getElementById('pay-modal-overlay').classList.remove('open'); }
 function fmtCard(el){
@@ -426,26 +442,26 @@ async function loadMyOrders(){
 function renderOrderCard(o, showActions){
   const items = (o.items||[]).map(i=>`
     <div class="order-item-row">
-      <span>${i.menuItemName} × ${i.quantity}</span>
+      <span>${escHtml(i.menuItemName)} × ${Number(i.quantity)}</span>
       <span>${fmt(i.unitPrice * i.quantity)}</span>
     </div>`).join('');
 
   const actions = showActions ? `
     <div class="wo-actions" style="margin-top:10px">
-      ${o.status==='PENDING' ? `<button class="btn-action btn-accept" onclick="updateStatus(${o.id},'IN_DELIVERY')">🚀 Accept & Deliver</button>` : ''}
-      ${o.status==='IN_DELIVERY' ? `<button class="btn-action btn-deliver" onclick="updateStatus(${o.id},'DELIVERED')">✅ Mark Delivered</button>` : ''}
+      ${o.status==='PENDING' ? `<button class="btn-action btn-accept" onclick="updateStatus(${Number(o.id)},'IN_DELIVERY')">🚀 Accept & Deliver</button>` : ''}
+      ${o.status==='IN_DELIVERY' ? `<button class="btn-action btn-deliver" onclick="updateStatus(${Number(o.id)},'DELIVERED')">✅ Mark Delivered</button>` : ''}
     </div>` : '';
 
   return `
-    <div class="order-card" id="order-${o.id}">
+    <div class="order-card" id="order-${Number(o.id)}">
       <div class="order-header">
-        <span class="order-id">Order #${o.id}</span>
+        <span class="order-id">Order #${Number(o.id)}</span>
         ${statusBadge(o.status)}
-        <span class="order-meta">Seat: <strong>${o.seatNumber}</strong> · ${o.createdAt||''}</span>
+        <span class="order-meta">Seat: <strong>${escHtml(o.seatNumber)}</strong> · ${escHtml(o.createdAt||'')}</span>
       </div>
       <div class="order-items-list">${items}</div>
       <div class="order-total-row">
-        <span>Total · ${o.paymentMethod}</span>
+        <span>Total · ${escHtml(o.paymentMethod)}</span>
         <span>${fmt(o.totalPrice)}</span>
       </div>
       ${actions}
@@ -508,23 +524,27 @@ async function updateStatus(orderId, status){
 async function loadAdminMenu(){
   try {
     const items = await apiFetch('/api/menu');
+    _adminMenuItems = items || [];
     document.getElementById('menu-count').textContent = items.length + ' items';
     const tbody = document.getElementById('admin-menu-tbody');
     tbody.innerHTML = items.map(i=>`
       <tr>
-        <td><strong>${i.name}</strong></td>
-        <td>${i.category}</td>
+        <td><strong>${escHtml(i.name)}</strong></td>
+        <td>${escHtml(i.category)}</td>
         <td>${fmt(i.price)}</td>
         <td><span class="avail-badge ${i.available?'yes':'no'}">${i.available?'Yes':'No'}</span></td>
         <td>
-          <button class="btn-edit" onclick="openMenuModal(${JSON.stringify(i).replace(/"/g,'&quot;')})">Edit</button>
-          <button class="btn-del" onclick="deleteMenuItem(${i.id},'${escHtml(i.name)}')">Delete</button>
+          <button class="btn-edit" onclick="openMenuModal(${Number(i.id)})">Edit</button>
+          <button class="btn-del" onclick="deleteMenuItem(${Number(i.id)})">Delete</button>
         </td>
       </tr>`).join('');
   } catch(err){ toast('Failed to load menu','error'); }
 }
 
-function openMenuModal(item){
+function openMenuModal(itemId){
+  const item = (itemId !== null && itemId !== undefined)
+    ? _adminMenuItems.find(i=>i.id===Number(itemId))
+    : null;
   editingMenuItemId = item ? item.id : null;
   document.getElementById('modal-title').textContent = item ? 'Edit Menu Item' : 'Add Menu Item';
   document.getElementById('mi-name').value = item ? item.name : '';
@@ -534,6 +554,7 @@ function openMenuModal(item){
   document.getElementById('mi-img').value = item ? (item.imageUrl||'') : '';
   document.getElementById('mi-avail').value = item ? String(item.available) : 'true';
   document.getElementById('menu-modal-overlay').classList.add('open');
+  setTimeout(()=> document.getElementById('mi-name').focus(), 100);
 }
 
 function closeMenuModal(e){
@@ -566,10 +587,12 @@ async function saveMenuItem(e){
   } catch(err){ toast(err.message||'Save failed','error'); }
 }
 
-async function deleteMenuItem(id, name){
+async function deleteMenuItem(id){
+  const item = _adminMenuItems.find(i=>i.id===Number(id));
+  const name = item ? item.name : 'this item';
   if(!confirm(`Delete "${name}"? This cannot be undone.`)) return;
   try {
-    await apiFetch(`/api/menu/${id}`,{method:'DELETE'});
+    await apiFetch(`/api/menu/${Number(id)}`,{method:'DELETE'});
     toast(name + ' deleted');
     loadAdminMenu();
   } catch(err){ toast(err.message||'Delete failed','error'); }
@@ -591,9 +614,9 @@ function renderAdminOrders(){
   if(search) rows=rows.filter(o=>String(o.id).includes(search)||(o.clientUsername||'').toLowerCase().includes(search));
   if(!rows.length){ list.innerHTML='<div style="color:var(--text-muted);text-align:center;padding:40px">No orders found.</div>'; return; }
   list.innerHTML=rows.map(o=>{
-    const items=(o.items||[]).map(i=>`<div class="order-item-row"><span>${i.menuItemName} × ${i.quantity}</span><span>${fmt(i.unitPrice*i.quantity)}</span></div>`).join('');
-    const sel=`<select style="width:auto;padding:5px 10px;font-size:.8rem" onchange="updateStatus(${o.id},this.value)">${['PENDING','CONFIRMED','IN_DELIVERY','DELIVERED','CANCELLED'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${s.replace('_',' ')}</option>`).join('')}</select>`;
-    return `<div class="order-card"><div class="order-header"><span class="order-id">Order #${o.id}</span>${statusBadge(o.status)}<span class="order-meta">Seat: <strong>${o.seatNumber}</strong> · ${o.createdAt||''}</span></div><div class="order-items-list">${items}</div><div class="order-total-row"><span>Total · ${o.paymentMethod}</span><span>${fmt(o.totalPrice)}</span></div><div style="display:flex;align-items:center;gap:10px;margin-top:10px;font-size:.8rem;color:var(--text-muted)">Client: <strong style="color:var(--text)">${o.clientUsername||''}</strong><div style="margin-left:auto">${sel}</div></div></div>`;
+    const items=(o.items||[]).map(i=>`<div class="order-item-row"><span>${escHtml(i.menuItemName)} × ${Number(i.quantity)}</span><span>${fmt(i.unitPrice*i.quantity)}</span></div>`).join('');
+    const sel=`<select style="width:auto;padding:5px 10px;font-size:.8rem" onchange="updateStatus(${Number(o.id)},this.value)">${['PENDING','CONFIRMED','IN_DELIVERY','DELIVERED','CANCELLED'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${s.replace('_',' ')}</option>`).join('')}</select>`;
+    return `<div class="order-card"><div class="order-header"><span class="order-id">Order #${Number(o.id)}</span>${statusBadge(o.status)}<span class="order-meta">Seat: <strong>${escHtml(o.seatNumber)}</strong> · ${escHtml(o.createdAt||'')}</span></div><div class="order-items-list">${items}</div><div class="order-total-row"><span>Total · ${escHtml(o.paymentMethod)}</span><span>${fmt(o.totalPrice)}</span></div><div style="display:flex;align-items:center;gap:10px;margin-top:10px;font-size:.8rem;color:var(--text-muted)">Client: <strong style="color:var(--text)">${escHtml(o.clientUsername||'')}</strong><div style="margin-left:auto">${sel}</div></div></div>`;
   }).join('');
 }
 async function loadAdminOrders(){
@@ -607,8 +630,8 @@ async function loadAdminUsers(){
     const users=await apiFetch('/api/auth/users');
     document.getElementById('admin-users-tbody').innerHTML=users.map(u=>{
       const options = ['CLIENT','WORKER','ADMIN'].map(r => `<option value="${r}" ${u.role===r?'selected':''}>${r}</option>`).join('');
-      const selectHtml = `<select style="width:auto;padding:5px 10px;font-size:.8rem" onchange="updateUserRole(${u.id},this.value)">${options}</select>`;
-      return `<tr><td>${u.id}</td><td><strong>${u.username}</strong></td><td>${u.email}</td><td>${selectHtml}</td><td style="font-size:.75rem;color:var(--text-muted)">${u.createdAt||'—'}</td></tr>`;
+      const selectHtml = `<select style="width:auto;padding:5px 10px;font-size:.8rem" onchange="updateUserRole(${Number(u.id)},this.value)">${options}</select>`;
+      return `<tr><td>${Number(u.id)}</td><td><strong>${escHtml(u.username)}</strong></td><td>${escHtml(u.email)}</td><td>${selectHtml}</td><td style="font-size:.75rem;color:var(--text-muted)">${escHtml(u.createdAt||'—')}</td></tr>`;
     }).join('');
   } catch(err){
     document.getElementById('admin-users-tbody').innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:30px">Users list not available.</td></tr>';

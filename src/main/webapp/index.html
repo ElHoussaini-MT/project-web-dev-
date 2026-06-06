@@ -5,27 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>StadiumEats — Order Food at Your Seat</title>
 <meta name="description" content="Order food directly to your stadium seat. Fast, easy, delicious."/>
+<link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+<link rel="apple-touch-icon" href="favicon.svg"/>
+<meta name="theme-color" content="#00ff87"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<a href="#page-auth" class="skip-link" id="skip-nav">Aller au contenu principal</a>
 
 <!-- ══ Loading Spinner ══ -->
 <div id="spinner"><div class="spin-ring"></div></div>
 
 <!-- ══ Toast Container ══ -->
-<div id="toast-container"></div>
+<div id="toast-container" aria-live="polite" role="status"></div>
 
 <!-- ══ Navbar ══ -->
-<nav id="navbar" style="display:none">
+<nav id="navbar" role="navigation" aria-label="Navigation principale" style="display:none">
   <div class="nav-logo">Stadium<span>Eats</span></div>
   <div class="nav-user">
     <span id="nav-username"></span>
     <span id="nav-role-badge" class="role-badge"></span>
     <button class="btn-nav" id="btn-menu" onclick="goToMenu()" style="display:none">🍔 Menu</button>
-    <button class="cart-btn" id="btn-cart" onclick="goToCart()" style="display:none">
+    <button class="cart-btn" id="btn-cart" onclick="goToCart()" aria-label="Voir le panier" style="display:none">
       🛒 Cart
       <span id="cart-badge" class="cart-badge"></span>
     </button>
@@ -36,14 +40,14 @@
     <button class="btn-nav" id="btn-admin-menu" onclick="goToAdminTab('menu')" style="display:none">🍔 Menu</button>
     <button class="btn-nav" id="btn-admin-orders" onclick="goToAdminTab('orders')" style="display:none">📋 Orders</button>
     <button class="btn-nav" id="btn-admin-users" onclick="goToAdminTab('users')" style="display:none">👥 Users</button>
-    <button class="btn-nav" id="btn-logout" onclick="logout()">Logout</button>
+    <button class="btn-nav" id="btn-logout" onclick="logout()" aria-label="Déconnexion">Logout</button>
   </div>
 </nav>
 
 <!-- ══════════════════════════════════════════
      PAGE: AUTH
 ══════════════════════════════════════════ -->
-<div id="page-auth" class="page active">
+<div id="page-auth" class="page active" role="main">
   <div class="auth-card">
     <h2>Welcome Back 👋</h2>
     <p>Sign in to order food at your seat</p>
@@ -229,7 +233,7 @@
 </div>
 
 <!-- ══ Menu Item Modal ══ -->
-<div class="modal-overlay" id="menu-modal-overlay" onclick="closeMenuModal(event)">
+<div class="modal-overlay" id="menu-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" onclick="closeMenuModal(event)">
   <div class="modal">
     <h3 id="modal-title">Add Menu Item</h3>
     <form id="menu-item-form" onsubmit="saveMenuItem(event)">
@@ -269,7 +273,7 @@
 </div>
 
 <!-- ══ Payment Modal ══ -->
-<div class="modal-overlay" id="pay-modal-overlay">
+<div class="modal-overlay" id="pay-modal-overlay" role="dialog" aria-modal="true">
   <div class="modal payment-modal">
     <h3>💳 Secure Payment</h3>
     <div class="cc-visual">
@@ -281,27 +285,27 @@
         <div style="text-align:right"><div class="cc-lbl">Expires</div><div class="cc-val" id="cc-exp-prev">MM/YY</div></div>
       </div>
     </div>
-    <div class="pay-err" id="pay-err"></div>
+    <div class="pay-err" id="pay-err" role="alert"></div>
     <div class="cf-g">
       <label for="cc-name">Cardholder Name</label>
       <input id="cc-name" type="text" placeholder="John Doe" oninput="updateCCPreview()"/>
-      <div class="cf-err" id="cc-name-err">Name is required</div>
+      <div class="cf-err" id="cc-name-err" role="alert" aria-live="assertive">Name is required</div>
     </div>
     <div class="cf-g">
       <label for="cc-number">Card Number</label>
       <input id="cc-number" type="text" placeholder="0000 0000 0000 0000" maxlength="19" oninput="fmtCard(this)" onkeypress="return /[0-9]/.test(event.key)"/>
-      <div class="cf-err" id="cc-number-err">Enter a valid 16-digit card number</div>
+      <div class="cf-err" id="cc-number-err" role="alert" aria-live="assertive">Enter a valid 16-digit card number</div>
     </div>
     <div class="cf-row">
       <div class="cf-g">
         <label for="cc-expiry">Expiry (MM/YY)</label>
         <input id="cc-expiry" type="text" placeholder="MM/YY" maxlength="5" oninput="fmtExpiry(this); updateCCPreview()"/>
-        <div class="cf-err" id="cc-expiry-err">Invalid or expired date</div>
+        <div class="cf-err" id="cc-expiry-err" role="alert" aria-live="assertive">Invalid or expired date</div>
       </div>
       <div class="cf-g">
         <label for="cc-cvv">CVV</label>
         <input id="cc-cvv" type="password" placeholder="•••" maxlength="4" onkeypress="return /[0-9]/.test(event.key)"/>
-        <div class="cf-err" id="cc-cvv-err">Enter 3 or 4 digits</div>
+        <div class="cf-err" id="cc-cvv-err" role="alert" aria-live="assertive">Enter 3 or 4 digits</div>
       </div>
     </div>
     <div style="display:flex;gap:10px;margin-top:6px">
