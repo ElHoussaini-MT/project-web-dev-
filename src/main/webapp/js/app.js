@@ -56,14 +56,43 @@ function statusBadge(s){
 ═══════════════════════════════════════════════════ */
 const NAV_BTNS=['btn-menu','btn-cart','btn-my-orders','btn-worker-orders','btn-admin-menu','btn-admin-orders','btn-admin-users'];
 function setNavActive(id){
-  NAV_BTNS.forEach(b=>{ const el=document.getElementById(b); if(el) el.classList.remove('active'); });
-  if(id){ const el=document.getElementById(id); if(el) el.classList.add('active'); }
+  NAV_BTNS.forEach(b=>{ 
+    const el=document.getElementById(b); 
+    if(el) {
+      el.classList.remove('active');
+      el.removeAttribute('aria-current');
+    }
+  });
+  if(id){ 
+    const el=document.getElementById(id); 
+    if(el) {
+      el.classList.add('active');
+      el.setAttribute('aria-current', 'page');
+    }
+  }
 }
 
 function showPage(name){
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const pages = document.querySelectorAll('.page');
+  pages.forEach(p => {
+    p.classList.remove('active');
+    p.removeAttribute('role');
+    p.removeAttribute('tabindex');
+  });
+
   const p = document.getElementById('page-' + name);
-  if(p) p.classList.add('active');
+  if(p) {
+    p.classList.add('active');
+    p.setAttribute('role', 'main');
+    p.setAttribute('tabindex', '-1');
+    
+    // Update skip link to point to current page
+    const skipLink = document.getElementById('skip-nav');
+    if(skipLink) skipLink.setAttribute('href', '#page-' + name);
+    
+    // Focus management for SPA navigation
+    p.focus();
+  }
 
   // Stop worker refresh if leaving worker page
   if(name !== 'worker' && workerRefreshTimer){
